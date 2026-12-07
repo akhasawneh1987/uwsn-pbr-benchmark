@@ -123,4 +123,5 @@ If you use this code or data, please cite the article (the citation will be upda
 The DOI 10.5281/zenodo.24496748 always resolves to the latest version. Each version also has its own DOI:
 
 - v1.0.0 (10.5281/zenodo.24496749): first release.
-- v1.0.1: protocol modes renumbered 0 to 9 and README updated. Simulation results are identical to v1.0.0.
+- v1.0.1: README update (citation text). Code and results are identical to v1.0.0.
+- v1.0.2: protocol modes renumbered 0 to 9. Simulation results are identical to v1.0.0.
