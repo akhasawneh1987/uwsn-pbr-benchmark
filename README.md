@@ -25,7 +25,7 @@ All protocols were re-implemented from their published descriptions. The `--mode
 | 10 | QLFR | Zhou, Cao and Xiang, IEEE Internet Things J., 2021 |
 | 11 | HFS-PBR | Yan and Xiao, Proc. SPIE, 2023 |
 
-Mode 3 is a SPRE-PBR variant that is not used in the article. RE-PBR and SPRE-PBR are run with `--near=1` (link-quality term that decreases with distance). The implementation choices for values that the papers leave open are documented in Section III of the article and in comments in `ns3/aqua-sim-ng/model/aqua-sim-routing-pbrx.cc`.
+Mode 3 is a SPRE-PBR variant that is not used in the article. RE-PBR and SPRE-PBR are run with `--near=1` (link-quality term that decreases with distance). The implementation choices for values that the papers leave open are documented in Section 3 of the article and in comments in `ns3/aqua-sim-ng/model/aqua-sim-routing-pbrx.cc`.
 
 **Disclosure.** RE-PBR and SPRE-PBR were proposed in earlier work of the author. Both follow exactly the same rules as the other eight protocols. The code and the raw data are published so that anyone can check or repeat the study.
 
