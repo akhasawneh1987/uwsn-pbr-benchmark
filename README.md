@@ -122,4 +122,5 @@ If you use this code or data, please cite the article (the citation will be upda
 
 The DOI 10.5281/zenodo.24496748 always resolves to the latest version. Each version also has its own DOI:
 
-- v1.0.0 (10.5281/zenodo.24496749): release that accompanies the submitted article.
+- v1.0.0 (10.5281/zenodo.24496749): first release.
+- v1.0.1: README update only. Code and results are identical to v1.0.0.
