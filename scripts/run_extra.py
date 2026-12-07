@@ -12,11 +12,11 @@ rm.CASES = [
   ('n200_static', dict(nodes=200, mobility='static', speed=0.0)), ('n300_static', dict(nodes=300, mobility='static', speed=0.0)),
   ('n200_cur1', dict(nodes=200, mobility='meander', speed=1.0)), ('n300_cur1', dict(nodes=300, mobility='meander', speed=1.0)),
 ]
-UNTUNED = {6: ['--ns3::AquaSimPbrx::EedbrMaxHold=1', '--ns3::AquaSimPbrx::EedbrP0=0.42'],
-           7: ['--ns3::AquaSimPbrx::WdfadP=0.999'],
-           8: ['--ns3::AquaSimPbrx::HcGamma=0.016'],
-           10: ['--ns3::AquaSimPbrx::QlfrH=2', '--qlfrPth=0.7'],
-           11: ['--ns3::AquaSimPbrx::HfsBeta=0.5', '--ns3::AquaSimPbrx::HfsAlpha=0.5']}
+UNTUNED = {4: ['--ns3::AquaSimPbrx::EedbrMaxHold=1', '--ns3::AquaSimPbrx::EedbrP0=0.42'],
+           5: ['--ns3::AquaSimPbrx::WdfadP=0.999'],
+           6: ['--ns3::AquaSimPbrx::HcGamma=0.016'],
+           8: ['--ns3::AquaSimPbrx::QlfrH=2', '--qlfrPth=0.7'],
+           9: ['--ns3::AquaSimPbrx::HfsBeta=0.5', '--ns3::AquaSimPbrx::HfsAlpha=0.5']}
 _jobs = rm.jobs
 def jobs():
     for name, c, seed, m in _jobs():

@@ -4,21 +4,20 @@
  *   Mode 0  DBR          (Yan et al. 2008) receiver-based, holding time by depth
  *   Mode 1  RE-PBR       (Khasawneh et al. 2018) min route cost, single forwarder
  *   Mode 2  SPRE-PBR     (Khasawneh et al. 2020) route cost + 3 layers + Threshold 4
- *   Mode 3  SPRE-PBR-near  variant preferring shorter links
- *   Mode 4  APCDBRP      (Wang et al. 2023) power control, implicit updates, probe recovery
- *   Mode 6  EEDBR        (Wahid & Kim 2012) sender-based forwarding list ordered by residual energy,
+ *   Mode 3  APCDBRP      (Wang et al. 2023) power control, implicit updates, probe recovery
+ *   Mode 4  EEDBR        (Wahid & Kim 2012) sender-based forwarding list ordered by residual energy,
  *                        holding time by residual energy + doubling priority value, overhearing suppression
- *   Mode 7  WDFAD-DBR    (Yu et al. 2016) receiver-based, holding time by the weighted depth difference of
+ *   Mode 5  WDFAD-DBR    (Yu et al. 2016) receiver-based, holding time by the weighted depth difference of
  *                        two hops, Reuleaux-triangle primary area + auxiliary sub-areas suppressed by density,
  *                        neighbour table from overheard packets + NEIGHBOR REQUEST/ACK, distance prediction
- *   Mode 8  HydroCast    (Noh et al. 2016) sender picks a forwarding set by greedy clustering that maximises the
+ *   Mode 6  HydroCast    (Noh et al. 2016) sender picks a forwarding set by greedy clustering that maximises the
  *                        expected packet advance (EPA) among mutually audible upward neighbours; timer alpha(R - dP),
  *                        ACK suppression, ARQ; local minima keep a recovery path found by 2D void-floor flooding
- *   Mode 9  DVOR         (Guan et al. 2019) sinks flood periodic queries that set hop counts; receivers wait by the
+ *   Mode 7  DVOR         (Guan et al. 2019) sinks flood periodic queries that set hop counts; receivers wait by the
  *                        hop-count difference (Eq. 1) and drop on hearing a copy from a node with hop count <= theirs
- *   Mode 10 QLFR         (Zhou et al. 2020) Q-learning priority list of shallower neighbours (energy + depth reward),
+ *   Mode 8  QLFR         (Zhou et al. 2021) Q-learning priority list of shallower neighbours (energy + depth reward),
  *                        holding time k(n - 1), V-value piggybacked, list length adapted from the sinks' delivery ratio
- *   Mode 11 HFS-PBR      (Yan & Xiao 2023) sender names a best forwarding node (BFN, Eq. 1) that forwards at once;
+ *   Mode 9  HFS-PBR      (Yan & Xiao 2023) sender names a best forwarding node (BFN, Eq. 1) that forwards at once;
  *                        receivers that know the BFN hold by Eq. 3 (AFN); others (SAN) forward with prob. 1/(n+1)
  *                        if their angle to the sink is smaller than the sender's
  *
@@ -132,7 +131,7 @@ public:
   void GenData ();
   void Tick ();          // called every 10 s by the scenario (protocol timers)
   int Mode () const { return m_mode; }
-  bool NoAck () const { return m_mode == 0 || m_mode == 6 || m_mode == 7 || m_mode == 9 || m_mode == 10 || m_mode == 11; }   // receiver-contention protocols: no ACK / retransmission
+  bool NoAck () const { return m_mode == 0 || m_mode == 4 || m_mode == 5 || m_mode == 7 || m_mode == 8 || m_mode == 9; }   // receiver-contention protocols: no ACK / retransmission
   static double s_eedbrTarget;   // EEDBR desired delivery ratio (0 = always suppress)
   void EedbrNotify (double ratio);   // sink: flood the measured delivery ratio
 

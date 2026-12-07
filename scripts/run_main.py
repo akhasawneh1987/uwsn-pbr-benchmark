@@ -9,7 +9,7 @@ import json, os, subprocess, sys, time
 NS3 = _os.environ.get('NS3_DIR', _os.path.join(REPO, 'ns-3.38'))
 BIN = NS3 + '/build/scratch/ns3.38-pbrx-sim-optimized'
 OUT = _os.path.join(REPO, 'results/main/main_faithful.jsonl')
-MODES = [0, 1, 2, 4, 6, 7, 8, 9, 10, 11]
+MODES = list(range(10))
 SEEDS = range(11, 31)
 BASE = dict(nodes=400, sinks=5, lam=1.0, channel='acoustic', mobility='walk', speed=1.0)
 CASES = [('base', {})]

@@ -17,15 +17,15 @@ All protocols were re-implemented from their published descriptions. The `--mode
 | 0 | DBR | Yan, Shi and Cui, NETWORKING 2008 |
 | 1 | RE-PBR | Khasawneh et al., Wireless Networks, 2018 |
 | 2 | SPRE-PBR | Khasawneh et al., IEEE Systems Journal, 2020 |
-| 4 | APCDBRP | Wang et al., J. Mar. Sci. Eng., 2023 |
-| 6 | EEDBR | Wahid and Kim, Int. J. Distrib. Sensor Netw., 2012 |
-| 7 | WDFAD-DBR | Yu et al., Ad Hoc Networks, 2016 |
-| 8 | HydroCast | Noh et al., IEEE Trans. Veh. Technol., 2016 |
-| 9 | DVOR | Guan et al., IEEE Internet Things J., 2019 |
-| 10 | QLFR | Zhou, Cao and Xiang, IEEE Internet Things J., 2021 |
-| 11 | HFS-PBR | Yan and Xiao, Proc. SPIE, 2023 |
+| 3 | APCDBRP | Wang et al., J. Mar. Sci. Eng., 2023 |
+| 4 | EEDBR | Wahid and Kim, Int. J. Distrib. Sensor Netw., 2012 |
+| 5 | WDFAD-DBR | Yu et al., Ad Hoc Networks, 2016 |
+| 6 | HydroCast | Noh et al., IEEE Trans. Veh. Technol., 2016 |
+| 7 | DVOR | Guan et al., IEEE Internet Things J., 2019 |
+| 8 | QLFR | Zhou, Cao and Xiang, IEEE Internet Things J., 2021 |
+| 9 | HFS-PBR | Yan and Xiao, Proc. SPIE, 2023 |
 
-Mode 3 is a SPRE-PBR variant that is not used in the article. RE-PBR and SPRE-PBR are run with `--near=1` (link-quality term that decreases with distance). The implementation choices for values that the papers leave open are documented in Section 3 of the article and in comments in `ns3/aqua-sim-ng/model/aqua-sim-routing-pbrx.cc`.
+RE-PBR and SPRE-PBR are run with `--near=1` (link-quality term that decreases with distance). The implementation choices for values that the papers leave open are documented in Section 3 of the article and in comments in `ns3/aqua-sim-ng/model/aqua-sim-routing-pbrx.cc`.
 
 **Disclosure.** RE-PBR and SPRE-PBR were proposed in earlier work of the author. Both follow exactly the same rules as the other eight protocols. The code and the raw data are published so that anyone can check or repeat the study.
 
@@ -71,7 +71,7 @@ With recent compilers (GCC 13 or newer) ns-3.38 may need `#include <cstdint>` ad
 ```bash
 cd ns-3.38
 export LD_LIBRARY_PATH=build/lib
-./build/scratch/ns3.38-pbrx-sim-optimized --mode=11 --seed=11 --nodes=400 --sinks=5 \
+./build/scratch/ns3.38-pbrx-sim-optimized --mode=9 --seed=11 --nodes=400 --sinks=5 \
     --lambda=1 --channel=acoustic --mobility=walk --speed=1 --near=1 --tmax=200000
 ```
 
@@ -123,4 +123,4 @@ If you use this code or data, please cite the article (the citation will be upda
 The DOI 10.5281/zenodo.24496748 always resolves to the latest version. Each version also has its own DOI:
 
 - v1.0.0 (10.5281/zenodo.24496749): first release.
-- v1.0.1: README update only. Code and results are identical to v1.0.0.
+- v1.0.1: protocol modes renumbered 0 to 9 and README updated. Simulation results are identical to v1.0.0.

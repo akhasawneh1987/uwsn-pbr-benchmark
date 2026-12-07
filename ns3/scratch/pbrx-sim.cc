@@ -99,7 +99,7 @@ static void Monitor ()
 static void GlobalRecovery ()
 {   // APCDBRP: sinks share their reception statistics and re-flood when PDR is low
   double ratio = AquaSimPbrx::s_winGen > 0 ? (double) AquaSimPbrx::s_winDel / AquaSimPbrx::s_winGen : 1.0;
-  if (g_rt[0]->Mode () == 6)
+  if (g_rt[0]->Mode () == 4)
     {   // EEDBR: sinks notify the delivery ratio when it is below the application target
       static bool low = false;
       bool nowLow = ratio < AquaSimPbrx::s_eedbrTarget;
@@ -107,7 +107,7 @@ static void GlobalRecovery ()
         for (size_t s = 0; s < g_sinks.size (); s++) g_rt[g_N + s]->EedbrNotify (nowLow ? ratio : 1.0);
       low = nowLow;
     }
-  else if (g_rt[0]->Mode () == 10)
+  else if (g_rt[0]->Mode () == 8)
     {   // QLFR multipath suppression: shorten the priority list above the PDR threshold, lengthen it below
       static int L = -1;
       if (L < 0) L = 3;
@@ -127,7 +127,7 @@ int main (int argc, char *argv[])
   double sigmaD = 5, erx = 0.75, idleP = 0.0;
   bool nearq = false;
   CommandLine cmd;
-  cmd.AddValue ("mode", "0 DBR,1 RE-PBR,2 SPRE-PBR,3 SPRE-near,4 APCDBRP,6 EEDBR,7 WDFAD-DBR,8 HydroCast,9 DVOR,10 QLFR,11 HFS-PBR", mode);
+  cmd.AddValue ("mode", "0 DBR,1 RE-PBR,2 SPRE-PBR,3 APCDBRP,4 EEDBR,5 WDFAD-DBR,6 HydroCast,7 DVOR,8 QLFR,9 HFS-PBR", mode);
   cmd.AddValue ("seed", "topology seed", seed);
   cmd.AddValue ("nodes", "sensors", g_N);
   cmd.AddValue ("sinks", "surface sinks", sinks);
@@ -145,7 +145,7 @@ int main (int argc, char *argv[])
   cmd.AddValue ("noSinkShortcut", "sensitivity: no nearest-sink shortcut", AquaSimPbrx::s_noSinkShortcut);
   cmd.AddValue ("qlfrPth", "QLFR PDR threshold of the multipath suppression scheme", AquaSimPbrx::s_qlfrPth);
   cmd.Parse (argc, argv);
-  if (mode < 0 || mode > 11 || mode == 5) { fprintf (stderr, "unknown mode %d\n", mode); return 1; }
+  if (mode < 0 || mode > 9) { fprintf (stderr, "unknown mode %d\n", mode); return 1; }
   Config::SetDefault ("ns3::AquaSimPbrx::Near", BooleanValue (nearq));
   Config::SetDefault ("ns3::AquaSimPbrx::NodeSpeed", DoubleValue (g_speed));
 
@@ -223,9 +223,9 @@ int main (int argc, char *argv[])
   Simulator::Schedule (Seconds (10), &Move);
   Simulator::Schedule (Seconds (100), &Traffic);
   Simulator::Schedule (Seconds (10), &Monitor);
-  if (mode == 6 && AquaSimPbrx::s_eedbrTarget > 0) Simulator::Schedule (Seconds (300), &GlobalRecovery);
-  if (mode == 10) Simulator::Schedule (Seconds (300), &GlobalRecovery);
-  if (mode == 9)
+  if (mode == 4 && AquaSimPbrx::s_eedbrTarget > 0) Simulator::Schedule (Seconds (300), &GlobalRecovery);
+  if (mode == 8) Simulator::Schedule (Seconds (300), &GlobalRecovery);
+  if (mode == 7)
     {   // DVOR: all sinks send query round q at the same time (sonobuoys coordinate by radio)
       double per = 20;
       { DoubleValue dv; g_rt[g_N]->GetAttribute ("DvorPeriod", dv); per = dv.Get (); }
@@ -233,7 +233,7 @@ int main (int argc, char *argv[])
         for (int s = 0; s < sinks; s++)
           Simulator::Schedule (Seconds (1 + (q - 1) * per + 0.1 * s), &AquaSimPbrx::DvorQuery, g_rt[g_N + s], q);
     }
-  if (mode == 4)
+  if (mode == 3)
     {
       for (int s = 0; s < sinks; s++) Simulator::Schedule (Seconds (1 + 0.5 * s), &AquaSimPbrx::Flood, g_rt[g_N + s], true);
       Simulator::Schedule (Seconds (200), &GlobalRecovery);
@@ -244,7 +244,7 @@ int main (int argc, char *argv[])
   double t = Simulator::Now ().GetSeconds ();
   double used = 0;
   for (uint32_t i = 0; i < g_N; i++) used += 100.0 - std::max (0.0, g_rt[i]->ResidualEnergy ());
-  const char *names[] = {"DBR", "RE-PBR", "SPRE-PBR", "SPRE-PBR-near", "APCDBRP", "", "EEDBR", "WDFAD-DBR", "HydroCast", "DVOR", "QLFR", "HFS-PBR"};
+  const char *names[] = {"DBR", "RE-PBR", "SPRE-PBR", "APCDBRP", "EEDBR", "WDFAD-DBR", "HydroCast", "DVOR", "QLFR", "HFS-PBR"};
   double pdr = AquaSimPbrx::s_gen ? (double) AquaSimPbrx::s_deliv / AquaSimPbrx::s_gen : 0;
   printf ("{\"proto\":\"%s\",\"seed\":%d,\"channel\":\"%s\",\"mobility\":\"%s\",\"speed\":%.2f,"
           "\"nodes\":%u,\"delivered\":%lu,\"gen\":%lu,\"pdr\":%.4f,\"energy\":%.1f,\"J_per_deliv\":%.3f,"

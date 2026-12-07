@@ -115,7 +115,7 @@ TypeId AquaSimPbrx::GetTypeId (void)
   static TypeId tid = TypeId ("ns3::AquaSimPbrx")
     .SetParent<AquaSimRouting> ()
     .AddConstructor<AquaSimPbrx> ()
-    .AddAttribute ("Mode", "0 DBR, 1 RE-PBR, 2 SPRE-PBR, 3 SPRE-PBR-near, 4 APCDBRP, 6 EEDBR, 7 WDFAD-DBR, 8 HydroCast, 9 DVOR, 10 QLFR, 11 HFS-PBR",
+    .AddAttribute ("Mode", "0 DBR, 1 RE-PBR, 2 SPRE-PBR, 3 APCDBRP, 4 EEDBR, 5 WDFAD-DBR, 6 HydroCast, 7 DVOR, 8 QLFR, 9 HFS-PBR",
                    IntegerValue (0), MakeIntegerAccessor (&AquaSimPbrx::m_mode), MakeIntegerChecker<int> ())
     .AddAttribute ("Range", "Max range (m)", DoubleValue (250), MakeDoubleAccessor (&AquaSimPbrx::m_R), MakeDoubleChecker<double> ())
     .AddAttribute ("HelloInterval", "Fixed hello interval (s)", DoubleValue (100), MakeDoubleAccessor (&AquaSimPbrx::m_helloInt), MakeDoubleChecker<double> ())
@@ -229,12 +229,12 @@ void AquaSimPbrx::Start (uint16_t index, bool isSink)
   m_lastHelloE = m_e0;
   if (m_eedbrP0 <= 0) m_eedbrP0 = m_slot / 2;   // second node in the list waits one full slot (value doubles per position)
   if (m_wDelta <= 0) m_wDelta = m_R;
-  if (m_mode == 7)
+  if (m_mode == 5)
     {   // WDFAD-DBR: no hello; the neighbour table is set up by one NEIGHBOR REQUEST round, then kept from overheard packets
       if (!isSink) Simulator::Schedule (Seconds (m_uni->GetValue (0, 60)), &AquaSimPbrx::WdfadNreq, this);
       return;
     }
-  if (m_mode == 0 || m_mode == 4 || m_mode == 9) return;   // DBR: no hello; APCDBRP: beacon flood; DVOR: sink queries
+  if (m_mode == 0 || m_mode == 3 || m_mode == 7) return;   // DBR: no hello; APCDBRP: beacon flood; DVOR: sink queries
   if (isSink) { Simulator::Schedule (Seconds (m_uni->GetValue (0, 10)), &AquaSimPbrx::SendHello, this); return; }
   ScheduleHello (m_uni->GetValue (0, 10));
 }
@@ -258,10 +258,10 @@ void AquaSimPbrx::GenData ()
 void AquaSimPbrx::Transmit (PbrxHeader h, uint32_t bytes, double range)
 {
   if (Dead ()) return;
-  h.sender = m_index; h.depth = Depth (); h.energy = ResidualEnergy (); h.vval = (m_mode == 11) ? HfAngle () : m_qV;
+  h.sender = m_index; h.depth = Depth (); h.energy = ResidualEnergy (); h.vval = (m_mode == 9) ? HfAngle () : m_qV;
   h.succ = m_totCount > 0 ? m_okCount / m_totCount : 1.0;
   h.txRange = range;
-  h.ok = (m_mode == 4) ? !m_hole : HasRoute ();
+  h.ok = (m_mode == 3) ? !m_hole : HasRoute ();
   Ptr<Packet> p = Create<Packet> ();
   p->AddHeader (h);
   AquaSimHeader ash;
@@ -292,11 +292,11 @@ void AquaSimPbrx::SendHello ()
   if (Dead ()) return;
   PbrxHeader h; h.type = PbrxHeader::HELLO;
   double now = Simulator::Now ().GetSeconds ();
-  double next = m_isSink ? 20.0 : (m_mode == 8 ? m_hcHello + m_uni->GetValue (-3, 3) : m_helloInt);
+  double next = m_isSink ? 20.0 : (m_mode == 6 ? m_hcHello + m_uni->GetValue (-3, 3) : m_helloInt);
   if (now < 90) next = 10 + m_uni->GetValue (-2, 2);   // bootstrap rounds (all protocols)
   h.ival = next;                                        // lets neighbours expire this entry after 3 missed hellos
   uint32_t bytes = m_helloBytes;
-  if (m_mode == 8 && !m_isSink)
+  if (m_mode == 6 && !m_isSink)
     {   // HydroCast beacon: neighbour list: 2-byte id + 1-byte quantised distance per fresh entry
       for (auto &e : m_nit) if (Fresh (e.second, now)) h.nbrs.push_back ({e.first, (float) e.second.dist});
       bytes = m_helloBytes + 3 * (uint32_t) h.nbrs.size ();
@@ -318,7 +318,7 @@ void AquaSimPbrx::Observe (const PbrxHeader &h, double dEst)
 {
   double now = Simulator::Now ().GetSeconds ();
   bool isSinkSender = h.sender >= s_numSensors;
-  if (m_mode == 4 && !(m_nit.count (h.sender) || h.depth < Depth ())) return;
+  if (m_mode == 3 && !(m_nit.count (h.sender) || h.depth < Depth ())) return;
   PbrxNbr &e = m_nit[h.sender];
   e.t = now; e.depth = h.depth; e.dist = dEst; e.energy = isSinkSender ? m_e0 : h.energy;
   if (h.type == PbrxHeader::HELLO) e.ival = h.ival;
@@ -330,7 +330,7 @@ bool AquaSimPbrx::HasRoute ()
 {
   if (m_isSink) return true;
   double now = Simulator::Now ().GetSeconds (), d = Depth ();
-  if (m_mode == 8 && HcPathValid ()) return true;   // a local minimum with a recovery path can still deliver
+  if (m_mode == 6 && HcPathValid ()) return true;   // a local minimum with a recovery path can still deliver
   for (auto &e : m_nit)
     {
       if (!Fresh (e.second, now)) continue;
@@ -362,14 +362,14 @@ bool AquaSimPbrx::ChooseRelays (PbrxHeader &h, double &range)
   uint16_t N = s_numSensors;
 
   if (m_mode == 0) return true;   // DBR: receiver-based
-  if (m_mode == 9)
+  if (m_mode == 7)
     {   // DVOR: no candidate list; a node without a valid hop count keeps silent
       double n = DvN ();
       if (n >= 1e8) return false;
       h.ival = n;
       return true;
     }
-  if (m_mode == 8)
+  if (m_mode == 6)
     {
       if (h.ival < 0 && !h.nbrs.empty ())
         {   // packet in recovery mode: next hop of the source route
@@ -379,7 +379,7 @@ bool AquaSimPbrx::ChooseRelays (PbrxHeader &h, double &range)
       h.nbrs.clear (); h.ival = 1e-4; m_hcHoldMax = 0;
     }
 
-  if (m_mode == 4)   // APCDBRP
+  if (m_mode == 3)   // APCDBRP
     {
       double best = -1, bestR = m_R; int bj = -1; double etamax = 0;
       std::vector<std::tuple<uint16_t, double, double, double, double>> c;   // id, r, eta, E, p
@@ -416,17 +416,17 @@ bool AquaSimPbrx::ChooseRelays (PbrxHeader &h, double &range)
     }
   if (up.empty ())
     {
-      if (m_mode == 8 && HcPathValid ())
+      if (m_mode == 6 && HcPathValid ())
         {   // local minimum: switch to the recovery path
           h.relays.push_back (m_hcPath[0]);
           for (size_t k = 1; k < m_hcPath.size (); k++) h.nbrs.push_back ({m_hcPath[k], 0.0f});
           h.ival = -1; m_hcHoldMax = 0;
           return true;
         }
-      if (m_mode == 10) m_qV = -3.0 / (1 - m_qGamma);   // no shallower neighbour: lowest possible value
+      if (m_mode == 8) m_qV = -3.0 / (1 - m_qGamma);   // no shallower neighbour: lowest possible value
       return false;
     }
-  if (m_mode == 10)
+  if (m_mode == 8)
     {   // QLFR Eq. (5)-(8): update Q(s_i, s_j) for every shallower neighbour, V(s_i) = max Q
       double dmax = 1e-9, now = Simulator::Now ().GetSeconds ();
       for (auto &kv : m_nit) if (Fresh (kv.second, now)) dmax = std::max (dmax, std::fabs (my - kv.second.depth));
@@ -452,29 +452,29 @@ bool AquaSimPbrx::ChooseRelays (PbrxHeader &h, double &range)
       return true;
     }
 
-  if (m_mode == 8) return HcChoose (h, up);
-  if (m_mode == 11)
+  if (m_mode == 6) return HcChoose (h, up);
+  if (m_mode == 9)
     {   // HFS-PBR: the best forwarding node by Eq. (1) goes in the header
       int b = HfBfn ();
       if (b < 0) return false;
       h.relays.push_back ((uint16_t) b);
       return true;
     }
-  if (m_mode == 10)
+  if (m_mode == 8)
     {   // priority list: shallower neighbours by Q-value, length set by the multipath suppression scheme
       std::stable_sort (up.begin (), up.end (), [&] (auto &a, auto &b) { return m_q[std::get<0> (a)] > m_q[std::get<0> (b)]; });
       for (auto &x : up) { if ((int) h.relays.size () >= std::max (m_qL, 1)) break; h.relays.push_back (std::get<0> (x)); }
       return true;
     }
 
-  if (m_mode == 6)   // EEDBR: all shallower neighbours, ordered by residual energy (highest first)
+  if (m_mode == 4)   // EEDBR: all shallower neighbours, ordered by residual energy (highest first)
     {
       std::stable_sort (up.begin (), up.end (), [] (auto &a, auto &b) { return std::get<3> (a) > std::get<3> (b); });
       for (auto &x : up) { if (h.relays.size () >= 255) break; h.relays.push_back (std::get<0> (x)); }
       return true;
     }
 
-  if (m_mode >= 1 && m_mode <= 3)   // RE-PBR / SPRE-PBR / SPRE-PBR-near
+  if (m_mode == 1 || m_mode == 2)   // RE-PBR / SPRE-PBR
     {
       double reMax = 0, ddMax = 0;
       for (auto &x : up) { reMax = std::max (reMax, std::get<3> (x)); ddMax = std::max (ddMax, std::get<2> (x)); }
@@ -483,7 +483,7 @@ bool AquaSimPbrx::ChooseRelays (PbrxHeader &h, double &range)
         {
           double re = 1 - std::get<3> (x) / (reMax > 0 ? reMax : 1);
           double dd = std::get<2> (x) / (ddMax > 0 ? ddMax : 1);
-          cost.push_back (re + ((m_mode == 3 || m_near) ? dd : 1 - dd));
+          cost.push_back (re + (m_near ? dd : 1 - dd));
         }
       std::vector<size_t> order (up.size ());
       for (size_t k = 0; k < order.size (); k++) order[k] = k;
@@ -526,19 +526,19 @@ void AquaSimPbrx::SendCurrent ()
 {
   PbrxHeader &h = m_pend.h;
   double range;
-  if (m_mode == 7 && m_pend.attempt == 0 && WdfadNextDepth () < 0)
+  if (m_mode == 5 && m_pend.attempt == 0 && WdfadNextDepth () < 0)
     {   // no neighbour known: NEIGHBOR REQUEST, then send after the reply window
       m_pend.attempt = 1;
       WdfadNreq ();
       Simulator::Schedule (Seconds (2 * m_R / 1500.0 + 1.0 + 3 * m_tPkt + 0.4), &AquaSimPbrx::SendCurrent, this);
       return;
     }
-  if (m_pend.attempt == 0 || m_mode == 4)
+  if (m_pend.attempt == 0 || m_mode == 3)
     {
       if (!ChooseRelays (h, range))
         {
-          if (m_mode == 4 && m_pend.rec <= 2) { m_pend.rec++; Probe (); return; }
-          if (m_mode == 8 && m_pend.rec == 0)
+          if (m_mode == 3 && m_pend.rec <= 2) { m_pend.rec++; Probe (); return; }
+          if (m_mode == 6 && m_pend.rec == 0)
             {   // local minimum without a recovery path: discover one, then retry once
               m_pend.rec = 1;
               double now = Simulator::Now ().GetSeconds (), wait = -1;
@@ -560,11 +560,11 @@ void AquaSimPbrx::SendCurrent ()
     }
   range = h.txRange;
   h.type = PbrxHeader::DATA;
-  if (m_mode == 4) m_totCount++;
+  if (m_mode == 3) m_totCount++;
   if (s_trk) { std::string r = "tx[a" + std::to_string (m_pend.attempt) + "]->"; for (auto q : h.relays) r += std::to_string (q) + ","; TRK (h, r); }
   // EEDBR carries the forwarding list in the data packet: 2 bytes per extra ID
-  uint32_t extra = ((m_mode == 6 || m_mode == 10) && h.relays.size () > 1) ? 2 * (h.relays.size () - 1) : 0;
-  if (m_mode == 8) extra = (h.ival < 0) ? 2 * (1 + h.nbrs.size ()) : 19;   // source route, or 150-bit Bloom filter of the set
+  uint32_t extra = ((m_mode == 4 || m_mode == 8) && h.relays.size () > 1) ? 2 * (h.relays.size () - 1) : 0;
+  if (m_mode == 6) extra = (h.ival < 0) ? 2 * (1 + h.nbrs.size ()) : 19;   // source route, or 150-bit Bloom filter of the set
   Transmit (h, m_dataBytes + extra, range);
   if (NoAck ())
     {   // DBR / EEDBR: fire and forget
@@ -575,24 +575,24 @@ void AquaSimPbrx::SendCurrent ()
   uint32_t tok = ++m_token;
   // relay hands the packet up after 2 airtimes, may back off up to 0.4 s, and its forward takes 1 airtime + propagation
   double to = std::max (m_retime, 3 * m_tPkt + 2 * range / 1500.0 + 0.4 + (h.relays.size () - 1) * m_slot + 0.2);
-  if (m_mode == 8) to = std::max (m_retime, 3 * m_tPkt + 2 * range / 1500.0 + 0.4 + m_hcHoldMax + 3 * 8.0 * m_ackBytes / m_rate + 0.2);
+  if (m_mode == 6) to = std::max (m_retime, 3 * m_tPkt + 2 * range / 1500.0 + 0.4 + m_hcHoldMax + 3 * 8.0 * m_ackBytes / m_rate + 0.2);
   m_ackTimer = Simulator::Schedule (Seconds (to), &AquaSimPbrx::AckTimeout, this, tok);
 }
 
 void AquaSimPbrx::AckTimeout (uint32_t token)
 {
   if (token != m_token || !m_pend.active) return;
-  if (m_mode == 4)
+  if (m_mode == 3)
     {   // APCDBRP: no retransmission, localized recovery
       if (m_pend.rec < 2 && !Dead ()) { m_pend.rec++; Probe (); return; }
     }
-  else if (m_pend.attempt < (m_mode == 8 ? m_hcRetx : m_retx))
+  else if (m_pend.attempt < (m_mode == 6 ? m_hcRetx : m_retx))
     {
       m_pend.attempt++; s_retx++;
       SendCurrent ();
       return;
     }
-  if (m_mode == 8 && m_pend.h.ival < 0 && m_pend.h.src != 0xFFFF) m_hcPath.clear ();   // recovery hop failed: rediscover
+  if (m_mode == 6 && m_pend.h.ival < 0 && m_pend.h.src != 0xFFFF) m_hcPath.clear ();   // recovery hop failed: rediscover
   m_pend.active = false; s_dropRetx++; TRK (m_pend.h, "dropRetx"); DropCustody (m_pend.h);
   TrySend ();
 }
@@ -603,7 +603,7 @@ void AquaSimPbrx::Confirmed ()
   TRK (m_pend.h, std::string ("confirmed:") + s_why);
   m_ackTimer.Cancel ();
   ++m_token;
-  if (m_mode == 4) m_okCount++;
+  if (m_mode == 3) m_okCount++;
   m_pend.active = false;
   Simulator::Schedule (Seconds (0), &AquaSimPbrx::TrySend, this);
 }
@@ -659,7 +659,7 @@ void AquaSimPbrx::HoldExpire (PbrxHeader h)
   TRK (h, "holdFwd");
   m_seen.insert (key); m_custody.insert (key); s_holdFwd++;
   m_holdPkt.erase (key);
-  if (m_mode == 8)
+  if (m_mode == 6)
     {   // HydroCast: the winner acknowledges at once; the ACK also suppresses the other members of the set
       PbrxHeader a; a.type = PbrxHeader::ACK; a.src = h.src; a.seq = h.seq; a.relays = {h.sender};
       Transmit (a, m_ackBytes, m_R);
@@ -693,7 +693,7 @@ bool AquaSimPbrx::Recv (Ptr<Packet> p, const Address &dest, uint16_t protocolNum
   if (m_uni->GetValue () >= Psr (d, h.txRange, 8.0 * ash.GetSize ())) { s_rxLinkLoss++; return false; }
   s_rxOk++;
   double dEst = d + m_norm->GetValue () * m_sigmaD;
-  if (m_mode == 4) dEst = d;          // APCDBRP: exact RSS-based path loss (favourable)
+  if (m_mode == 3) dEst = d;          // APCDBRP: exact RSS-based path loss (favourable)
   auto key = std::make_pair (h.src, h.seq);
   uint16_t N = s_numSensors;
 
@@ -705,17 +705,17 @@ bool AquaSimPbrx::Recv (Ptr<Packet> p, const Address &dest, uint16_t protocolNum
     case PbrxHeader::SINKACK:
       if (m_pend.active && m_pend.h.src == h.src && m_pend.h.seq == h.seq) { s_why = "sinkack"; Confirmed (); }
       if (m_holds.count (key)) { m_holds[key].Cancel (); m_holds.erase (key); m_holdPkt.erase (key); m_seen.insert (key); }
-      if (m_mode == 4) Observe (h, dEst);
+      if (m_mode == 3) Observe (h, dEst);
       return true;
     case PbrxHeader::ACK:
-      if (m_mode == 4) Observe (h, dEst);
+      if (m_mode == 3) Observe (h, dEst);
       if (!h.relays.empty () && h.relays[0] == m_index && m_pend.active && m_pend.h.src == h.src && m_pend.h.seq == h.seq)
         { s_why = h.ok ? "ack" : "ack-noroute"; Confirmed (); }
       if (m_holds.count (key) && !h.relays.empty () && h.relays[0] == m_holdFrom[key] && h.sender != m_holdFrom[key])
         { m_holds[key].Cancel (); m_holds.erase (key); m_holdPkt.erase (key); m_seen.insert (key); TRK (h, "suppressedByAck"); }
       return true;
     case PbrxHeader::PROBE:
-      if (m_mode == 7)
+      if (m_mode == 5)
         {   // NEIGHBOR REQUEST: learn the sender if it is shallower; answer (random wait) if I am its PFN
           if (!m_isSink) WdfadLearn (h, dEst);
           if (m_isSink || Depth () < h.depth)
@@ -723,26 +723,26 @@ bool AquaSimPbrx::Recv (Ptr<Packet> p, const Address &dest, uint16_t protocolNum
                 if (Dead ()) return; PbrxHeader r; r.type = PbrxHeader::PREPLY; Transmit (r, m_isSink ? 16 : m_ackBytes, m_R); });
           return true;
         }
-      if (m_mode == 4 && !m_isSink)
+      if (m_mode == 3 && !m_isSink)
         {
           Observe (h, dEst);
           if (Depth () < h.depth && !m_hole)
             Simulator::Schedule (Seconds (m_uni->GetValue (0, 0.3)), [this] () {
                 PbrxHeader r; r.type = PbrxHeader::PREPLY; Transmit (r, m_ctrlBytes, m_R); });
         }
-      else if (m_mode == 4 && m_isSink)
+      else if (m_mode == 3 && m_isSink)
         Simulator::Schedule (Seconds (m_uni->GetValue (0, 0.3)), [this] () {
             PbrxHeader r; r.type = PbrxHeader::PREPLY; Transmit (r, 16, m_R); });
       return true;
     case PbrxHeader::PREPLY:
-      if (m_mode == 7 && !m_isSink) WdfadLearn (h, dEst);
-      if (m_mode == 4 && !m_isSink) Observe (h, dEst);
+      if (m_mode == 5 && !m_isSink) WdfadLearn (h, dEst);
+      if (m_mode == 3 && !m_isSink) Observe (h, dEst);
       return true;
     case PbrxHeader::HOLE:
       if (!m_isSink) m_nit.erase (h.sender);
       return true;
     case PbrxHeader::BEACON:
-      if (m_mode == 9 && !m_isSink)
+      if (m_mode == 7 && !m_isSink)
         {   // DVOR query (Algorithm 1): seq = query id, ival = hop count of the sender
           uint32_t q = h.seq; double n = h.ival, now = Simulator::Now ().GetSeconds ();
           if (q > m_dvQid)
@@ -755,7 +755,7 @@ bool AquaSimPbrx::Recv (Ptr<Packet> p, const Address &dest, uint16_t protocolNum
           else if (q == m_dvQid && m_dvN > n + 1) m_dvN = n + 1;
           return true;
         }
-      if (m_mode == 10 && !m_isSink)
+      if (m_mode == 8 && !m_isSink)
         {   // QLFR: new priority-list length flooded by the sinks (carried in the gen field)
           auto fk = std::make_pair ((uint16_t) 0xFFFF, h.seq);
           if (!m_seen.count (fk))
@@ -767,7 +767,7 @@ bool AquaSimPbrx::Recv (Ptr<Packet> p, const Address &dest, uint16_t protocolNum
             }
           return true;
         }
-      if (m_mode == 6 && !m_isSink)
+      if (m_mode == 4 && !m_isSink)
         {   // delivery ratio flooded by the sinks (carried in the gen field)
           auto fk = std::make_pair ((uint16_t) 0xFFFF, h.seq);
           if (!m_seen.count (fk))
@@ -779,7 +779,7 @@ bool AquaSimPbrx::Recv (Ptr<Packet> p, const Address &dest, uint16_t protocolNum
                   if (Dead ()) return; PbrxHeader x = b; x.type = PbrxHeader::BEACON; Transmit (x, m_ctrlBytes, m_R); });
             }
         }
-      if (m_mode == 4 && !m_isSink)
+      if (m_mode == 3 && !m_isSink)
         {
           if (h.depth < Depth ())
             {
@@ -797,10 +797,10 @@ bool AquaSimPbrx::Recv (Ptr<Packet> p, const Address &dest, uint16_t protocolNum
         }
       return true;
     case PbrxHeader::RDISC:
-      if (m_mode == 8 && !m_isSink) HcOnDisc (h);
+      if (m_mode == 6 && !m_isSink) HcOnDisc (h);
       return true;
     case PbrxHeader::RREP:
-      if (m_mode == 8 && !m_isSink) HcOnRrep (h);
+      if (m_mode == 6 && !m_isSink) HcOnRrep (h);
       return true;
     default:
       break;
@@ -808,9 +808,9 @@ bool AquaSimPbrx::Recv (Ptr<Packet> p, const Address &dest, uint16_t protocolNum
 
   // ---------------- DATA
   m_lastData = Simulator::Now ().GetSeconds ();
-  if (m_mode == 4 && !m_isSink) Observe (h, dEst);   // implicit routing update
-  if (m_mode == 7 && !m_isSink) WdfadLearn (h, dEst);
-  if (m_mode == 10 && !m_isSink) Observe (h, dEst);   // routing knowledge piggybacked on data
+  if (m_mode == 3 && !m_isSink) Observe (h, dEst);   // implicit routing update
+  if (m_mode == 5 && !m_isSink) WdfadLearn (h, dEst);
+  if (m_mode == 8 && !m_isSink) Observe (h, dEst);   // routing knowledge piggybacked on data
   if (m_isSink)
     {
       bool forMe = std::find (h.relays.begin (), h.relays.end (), m_index) != h.relays.end ();
@@ -835,16 +835,16 @@ bool AquaSimPbrx::Recv (Ptr<Packet> p, const Address &dest, uint16_t protocolNum
   if (m_holds.count (key) && m_holdFrom[key] != h.sender)
     {
       bool progress = true;
-      if (m_mode == 6)
+      if (m_mode == 4)
         {   // EEDBR: suppress with probability = delivery ratio notified by the sink (1 when the target is met)
           if (m_eedbrKeep.count (key)) progress = false;
           else if (m_uni->GetValue () >= m_eedbrDr) { progress = false; m_eedbrKeep.insert (key); }
         }
-      else if (m_mode == 9)
+      else if (m_mode == 7)
         progress = h.ival <= DvN ();   // DVOR: only a copy from a node with hop count <= mine cancels
-      else if (m_mode == 10 || m_mode == 11)
+      else if (m_mode == 8 || m_mode == 9)
         progress = true;               // QLFR / HFS-PBR AFN: any overheard forward of the packet cancels
-      else if (m_mode != 0 && m_mode != 7)
+      else if (m_mode != 0 && m_mode != 5)
         {   // holders in a forwarding set (HydroCast cluster members): only a forward by another member of the
             // held packet's set, or by a node shallower than the previous hop, shows that the packet moved on
           const PbrxHeader &hp = m_holdPkt[key];
@@ -871,7 +871,7 @@ bool AquaSimPbrx::Recv (Ptr<Packet> p, const Address &dest, uint16_t protocolNum
       return true;
     }
 
-  if (m_mode == 11)
+  if (m_mode == 9)
     {   // HFS-PBR: BFN forwards at once, AFN holds (Eq. 3), SAN forwards with probability 1/(n+1) (Eq. 4)
       if (m_seen.count (key) || m_holds.count (key)) return true;
       double dd1 = h.depth - Depth ();
@@ -909,7 +909,7 @@ bool AquaSimPbrx::Recv (Ptr<Packet> p, const Address &dest, uint16_t protocolNum
         { m_custody.insert (key); m_queue.push_back (h); TrySend (); }
       return true;
     }
-  if (m_mode == 9)
+  if (m_mode == 7)
     {   // DVOR (Algorithm 2): every receiver with a hop count waits by Eq. (1)
       if (m_seen.count (key) || m_holds.count (key)) return true;
       double n = DvN ();
@@ -924,7 +924,7 @@ bool AquaSimPbrx::Recv (Ptr<Packet> p, const Address &dest, uint16_t protocolNum
       m_holdPkt[key] = h;
       return true;
     }
-  if (m_mode == 7)
+  if (m_mode == 5)
     {   // WDFAD-DBR (Algorithm 1)
       double diff = h.depth - Depth ();
       if (diff <= 0 || m_seen.count (key) || m_holds.count (key)) return true;   // not a PFN / already handled
@@ -948,7 +948,7 @@ bool AquaSimPbrx::Recv (Ptr<Packet> p, const Address &dest, uint16_t protocolNum
   auto it = std::find (h.relays.begin (), h.relays.end (), m_index);
   if (it == h.relays.end ()) return true;
   int rank = it - h.relays.begin ();
-  if (m_mode == 10)
+  if (m_mode == 8)
     {   // QLFR: holding time tau(n) = 2 t_max / h * (n - 1) (Eq. 15)
       if (Depth () >= h.depth || m_seen.count (key) || m_holds.count (key)) return true;
       double hold = 2 * (m_R / 1500.0) / m_qH * rank;
@@ -958,7 +958,7 @@ bool AquaSimPbrx::Recv (Ptr<Packet> p, const Address &dest, uint16_t protocolNum
       m_holdPkt[key] = h;
       return true;
     }
-  if (m_mode == 8 && h.ival < 0)
+  if (m_mode == 6 && h.ival < 0)
     {   // recovery hop (may go deeper): unicast along the source route, acknowledged at once
       if (m_custody.count (key))
         { PbrxHeader a; a.type = PbrxHeader::ACK; a.src = h.src; a.seq = h.seq; a.relays = {h.sender}; Transmit (a, m_ackBytes, m_R); return true; }
@@ -969,7 +969,7 @@ bool AquaSimPbrx::Recv (Ptr<Packet> p, const Address &dest, uint16_t protocolNum
       TrySend ();
       return true;
     }
-  if (m_mode == 6)
+  if (m_mode == 4)
     {   // EEDBR: first node in the list forwards at once; the others hold
         // T = (1 - E/E0) * max_holding_time + p, p = starting value doubled per list position
       if (Depth () >= h.depth || m_seen.count (key) || m_holds.count (key)) return true;
@@ -986,10 +986,10 @@ bool AquaSimPbrx::Recv (Ptr<Packet> p, const Address &dest, uint16_t protocolNum
     {   // duplicate of a packet I hold or forwarded (my forward was not heard): short ACK
       s_dupAck++; TRK (h, "dupAck->" + std::to_string (h.sender));
       PbrxHeader a; a.type = PbrxHeader::ACK; a.src = h.src; a.seq = h.seq; a.relays = {h.sender};
-      Transmit (a, m_ackBytes, m_mode == 4 ? RangeFor (dEst) : m_R);
+      Transmit (a, m_ackBytes, m_mode == 3 ? RangeFor (dEst) : m_R);
       return true;
     }
-  if (m_mode == 8)
+  if (m_mode == 6)
     {   // HydroCast: every member of the set waits alpha * (R - progress); the first to expire ACKs and forwards
       if (m_seen.count (key)) return true;                                     // already suppressed
       if (m_holds.count (key) && m_holdFrom[key] == h.sender) return true;     // retransmission: keep the running timer
@@ -1001,7 +1001,7 @@ bool AquaSimPbrx::Recv (Ptr<Packet> p, const Address &dest, uint16_t protocolNum
       m_holdPkt[key] = h;
       return true;
     }
-  if (m_mode == 4)
+  if (m_mode == 3)
     {   // APCDBRP: ACK only if my next power level is lower than the previous hop's
       PbrxHeader nx = h; double rnext = m_R;
       Pending save = m_pend; m_pend.excl.clear ();
@@ -1406,12 +1406,12 @@ bool AquaSimPbrx::HcChoose (PbrxHeader &h, std::vector<std::tuple<uint16_t, doub
 
 void AquaSimPbrx::Tick ()
 {
-  if (m_mode == 6 && !m_isSink && !Dead ())
+  if (m_mode == 4 && !m_isSink && !Dead ())
     {   // EEDBR: hello when the residual energy changed by more than the threshold since the last hello
       if (m_lastHelloE - ResidualEnergy () >= m_eedbrETh * m_e0) { m_lastHelloE = ResidualEnergy (); ScheduleHello (m_uni->GetValue (0, 1.0)); }
       return;
     }
-  if (m_mode == 8)
+  if (m_mode == 6)
     {   // a local minimum keeps a recovery path
       // (after the bootstrap hello rounds, so that the neighbour tables are filled)
       if (!m_isSink && !Dead () && Simulator::Now ().GetSeconds () >= 90 && !HcHasUp () && !HcPathValid ()
@@ -1419,7 +1419,7 @@ void AquaSimPbrx::Tick ()
         HcDiscover ();
       return;
     }
-  if (m_mode == 7)
+  if (m_mode == 5)
     {   // periodic NEIGHBOR REQUEST with the expected period E(T) = 0.425 R / v (Eq. 16); none in a static network
       if (!m_isSink && !Dead () && m_speed > 0 && Simulator::Now ().GetSeconds () - m_lastNreq >= 0.425 * m_R / m_speed)
         WdfadNreq ();

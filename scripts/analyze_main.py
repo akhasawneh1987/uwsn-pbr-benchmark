@@ -9,8 +9,8 @@ from scipy.stats import wilcoxon, t as tdist
 
 IN = sys.argv[1] if len(sys.argv) > 1 else _os.path.join(REPO, 'results/addon/addon_on.jsonl')
 OUT = sys.argv[2] if len(sys.argv) > 2 else _os.path.join(REPO, 'results/addon/addon_on_tables.md')
-NAME = {0: 'DBR', 1: 'RE-PBR', 2: 'SPRE-PBR', 4: 'APCDBRP', 6: 'EEDBR', 7: 'WDFAD-DBR', 8: 'HydroCast',
-        9: 'DVOR', 10: 'QLFR', 11: 'HFS-PBR'}
+NAME = {0: 'DBR', 1: 'RE-PBR', 2: 'SPRE-PBR', 3: 'APCDBRP', 4: 'EEDBR', 5: 'WDFAD-DBR', 6: 'HydroCast',
+        7: 'DVOR', 8: 'QLFR', 9: 'HFS-PBR'}
 CASES = ['base', 'nodes100', 'nodes200', 'nodes300', 'static', 'walk3', 'cur0.3', 'cur1', 'load0.5', 'load2',
          'range', 'sinks1', 'sinks3', 'sinks7']
 DESC = {'base': '400 nodes, 5 sinks, 1 pkt/s, acoustic, walk 1 m/s', 'nodes100': '100 nodes', 'nodes200': '200 nodes',

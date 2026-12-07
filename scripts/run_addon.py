@@ -7,5 +7,5 @@ sys.path.insert(0, _os.path.join(REPO, 'scripts'))
 import run_main as rm
 rm.OUT = _os.path.join(REPO, 'results/addon/addon_on.jsonl')
 _cmd = rm.cmd
-rm.cmd = lambda c, seed, m: _cmd(c, seed, m) + ['--noRouteBit=0', '--noSinkShortcut=0'] + (['--ns3::AquaSimPbrx::HcGamma=0.008'] if m == 8 else [])
+rm.cmd = lambda c, seed, m: _cmd(c, seed, m) + ['--noRouteBit=0', '--noSinkShortcut=0'] + (['--ns3::AquaSimPbrx::HcGamma=0.008'] if m == 6 else [])
 rm.main()
