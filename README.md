@@ -4,7 +4,7 @@
 
 Source code, scripts and raw results of the article
 
-> A. M. Khasawneh, "Benchmarking Pressure-Based Routing Protocols in Underwater Wireless Sensor Networks Under Unified Settings," submitted to *IEEE Access*, 2026.
+> A. M. Khasawneh, "Benchmarking Pressure-Based Routing Protocols in Underwater Wireless Sensor Networks Under Unified Settings," manuscript under review, 2026.
 
 Ten pressure-based routing protocols are implemented in one routing module of **Aqua-Sim NG** on **ns-3.38** and evaluated under the same physical, energy, medium access, mobility and traffic models. The repository contains everything needed to rebuild the simulator, repeat every run reported in the article and regenerate its tables and figures.
 
